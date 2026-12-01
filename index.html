@@ -68,11 +68,11 @@ table.t th,table.t td{padding:4px 6px;border-bottom:1px solid var(--line);text-a
 table.t th{font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
 table.t td.num{text-align:right;font-family:var(--mono)}
 .scroll{overflow-x:auto;max-height:340px;overflow-y:auto}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle;margin-right:4px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--muted);margin-top:8px}
 .pill{display:inline-block;padding:1px 8px;border-radius:999px;font:600 12px var(--body)}
 .pill.ok{background:var(--chip);color:var(--good)}
 .pill.no{background:var(--bg);color:var(--bad);border:1px solid var(--line)}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle;margin-right:4px}
-.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--muted);margin-top:8px}
 .fade td{color:var(--grey)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
 .kv dt{color:var(--muted)} .kv dd{margin:0;font-family:var(--mono)}
@@ -106,7 +106,6 @@ table.t td.num{text-align:right;font-family:var(--mono)}
   <button role="tab" data-tab="kmeans">2 · K-means</button>
   <button role="tab" data-tab="dbscan">3 · DBSCAN</button>
   <button role="tab" data-tab="knn">4 · k-NN</button>
-  <button role="tab" data-tab="recommend">5 · Recommender</button>
 </nav>
 
 <!-- ============ KNN ============ -->
@@ -219,29 +218,6 @@ table.t td.num{text-align:right;font-family:var(--mono)}
   </div>
 </section>
 
-<!-- ============ RECOMMEND ============ -->
-<section class="lab" id="lab-recommend" hidden>
-  <h2>User-based collaborative filtering</h2>
-  <p class="lede">Edit the ratings (1–5, empty = not rated). Pick a user and an item: the k most similar users who rated that item vote on the predicted rating, weighted by their similarity.</p>
-  <div class="card" style="min-width:0"><h3>Rating matrix</h3>
-    <div class="scroll" style="max-height:none"><table class="t" id="recMatrix"></table></div>
-    <div class="row" style="margin-top:10px"><button class="btn ghost" id="recReset">Reset to course data</button><button class="btn ghost" id="recAddUser">Add a new user</button></div>
-    <p class="note">Click a “?” cell to make it the target. Course worked example: Salma × I3; Exercise 8: Omar × I5.</p>
-  </div>
-  <div class="col">
-    <div class="card"><h3>Settings</h3>
-      <div class="row">User <select id="recUser"></select> Item <select id="recItem"></select></div>
-      <label class="ctl">k neighbours <input type="range" id="recK" min="1" max="4" value="2"><output id="recKo">2</output></label>
-      <div class="row">Similarity <div class="seg" id="recSim"><button aria-pressed="true" data-v="cos">Cosine</button><button aria-pressed="false" data-v="mc">Mean-centred</button></div></div>
-    </div>
-    <div class="card"><h3>Prediction</h3>
-      <div class="big" id="recPred">–</div>
-      <p class="note" id="recFormula" style="margin:6px 0 10px"></p>
-      <table class="t"><thead><tr><th>Neighbour</th><th>Co-rated</th><th style="text-align:right">Similarity</th><th style="text-align:right">Rating</th><th></th></tr></thead><tbody id="recNb"></tbody></table>
-    </div>
-    <p class="note"><b>Try:</b> switch to mean-centred similarity and watch Imane and Nadia, whose tastes are opposite to Salma’s, get negative similarities.</p>
-  </div>
-</section>
 </div>
 
 <script>
@@ -471,36 +447,6 @@ bindRange('ruSup',ru.run);bindRange('ruConf',ru.run,v=>v+'%');ru.tx.addEventList
 document.getElementById('ruPresets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#ruPresets button').forEach(x=>x.classList.toggle('on',x===b));ru.tx.value=PRE[b.dataset.p];const s=b.dataset.p==='fp'?3:2;const se=document.getElementById('ruSup');se.max=9;se.value=s;document.getElementById('ruSupo').textContent=s;const ce=document.getElementById('ruConf');const cv=b.dataset.p==='basket'?75:b.dataset.p==='han'?70:80;ce.value=cv;document.getElementById('ruConfo').textContent=cv+'%';ru.run();});
 ru.run();
 
-/* ================= RECOMMENDER ================= */
-const ITEMS=['I1 Inception','I2 Interstellar','I3 Tenet','I4 Titanic','I5 Notebook'];
-const RDEF=[['Salma',[5,5,null,1,2]],['Youssef',[4,5,5,1,1]],['Imane',[1,2,1,5,5]],['Omar',[5,4,4,2,null]],['Nadia',[2,1,2,4,5]]];
-const rc={R:RDEF.map(([n,r])=>[n,[...r]]),u:0,i:2,k:2,sim:'cos'};
-const meanOf=(r,idx)=>{const v=idx.map(i=>r[i]);return v.reduce((a,b)=>a+b,0)/v.length;};
-rc.similarity=(a,b)=>{const idx=a.map((_,i)=>i).filter(i=>a[i]!=null&&b[i]!=null);if(!idx.length)return {s:0,idx};
-  let x=idx.map(i=>a[i]),y=idx.map(i=>b[i]);if(rc.sim==='mc'){const ma=meanOf(a,a.map((_,i)=>i).filter(i=>a[i]!=null)),mb=meanOf(b,b.map((_,i)=>i).filter(i=>b[i]!=null));x=x.map(v=>v-ma);y=y.map(v=>v-mb);}
-  const num=x.reduce((s,v,j)=>s+v*y[j],0),den=Math.sqrt(x.reduce((s,v)=>s+v*v,0))*Math.sqrt(y.reduce((s,v)=>s+v*v,0));return {s:den?num/den:0,idx};};
-rc.render=()=>{const C=CLS();const m=document.getElementById('recMatrix');
-  m.innerHTML='<thead><tr><th>User</th>'+ITEMS.map(t=>`<th style="text-align:center">${t}</th>`).join('')+'</tr></thead><tbody>'+rc.R.map(([n,r],ui)=>`<tr><td><b>${esc(n)}</b></td>`+r.map((v,ii)=>{const tgt=ui===rc.u&&ii===rc.i;return `<td style="text-align:center;${tgt?'background:var(--chip)':''}"><input aria-label="${esc(n)} ${ITEMS[ii]}" id="r_${ui}_${ii}" data-u="${ui}" data-i="${ii}" value="${v==null?'':v}" placeholder="?" inputmode="numeric" maxlength="1" style="width:2.4em;text-align:center;font:500 14px var(--mono);background:transparent;color:var(--ink);border:1px solid ${tgt?'var(--gold)':'var(--line)'};border-radius:4px;padding:3px"></td>`;}).join('')+'</tr>').join('')+'</tbody>';
-  const us=document.getElementById('recUser'),is=document.getElementById('recItem');us.innerHTML=rc.R.map(([n],i)=>`<option value="${i}" ${i===rc.u?'selected':''}>${esc(n)}</option>`).join('');is.innerHTML=ITEMS.map((t,i)=>`<option value="${i}" ${i===rc.i?'selected':''}>${t}</option>`).join('');
-  rc.compute();};
-rc.compute=()=>{const me=rc.R[rc.u][1];const C=CLS();
-  const cands=rc.R.map(([n,r],j)=>({n,r,j})).filter(o=>o.j!==rc.u&&o.r[rc.i]!=null).map(o=>({...o,...rc.similarity(me,o.r)})).sort((a,b)=>b.s-a.s);
-  const used=cands.slice(0,rc.k);let pred=null,txt='';
-  if(used.length){if(rc.sim==='cos'){const den=used.reduce((a,o)=>a+Math.abs(o.s),0);pred=den?used.reduce((a,o)=>a+o.s*o.r[rc.i],0)/den:null;txt='Σ sim × rating / Σ |sim|';}
-    else{const myIdx=me.map((_,i)=>i).filter(i=>me[i]!=null);const mu=myIdx.length?meanOf(me,myIdx):3;const den=used.reduce((a,o)=>a+Math.abs(o.s),0);pred=den?mu+used.reduce((a,o)=>{const oi=o.r.map((_,i)=>i).filter(i=>o.r[i]!=null);return a+o.s*(o.r[rc.i]-meanOf(o.r,oi));},0)/den:mu;txt=`mean of ${esc(rc.R[rc.u][0])} (${mu.toFixed(2)}) + Σ sim × (rating − their mean) / Σ |sim|`;}}
-  const el=document.getElementById('recPred');
-  if(me[rc.i]!=null){el.innerHTML='Already rated: '+me[rc.i];document.getElementById('recFormula').textContent='Pick an item this user has not rated (a “?” cell).';}
-  else if(pred==null){el.textContent='No neighbour rated this item';document.getElementById('recFormula').textContent='';}
-  else{const p=Math.max(1,Math.min(5,pred));el.innerHTML=`${p.toFixed(2)} <span class="pill ${p>=3.5?'ok':'no'}" style="vertical-align:middle">${p>=3.5?'recommend':'do not recommend'}</span>`;document.getElementById('recFormula').innerHTML='Predicted rating = '+txt;}
-  document.getElementById('recNb').innerHTML=cands.map((o,k)=>`<tr class="${k<rc.k?'':'fade'}"><td>${esc(o.n)}</td><td class="mono" style="font-size:12px">${o.idx.map(i=>'I'+(i+1)).join(', ')}</td><td class="num" style="color:${o.s<0?'var(--bad)':'inherit'}">${o.s.toFixed(3)}</td><td class="num">${o.r[rc.i]}</td><td>${k<rc.k?'<span class="pill ok">used</span>':''}</td></tr>`).join('')||'<tr><td colspan="5">Nobody else rated this item.</td></tr>';};
-document.getElementById('recMatrix').addEventListener('input',e=>{const t=e.target;if(!t.dataset.u)return;const v=t.value.trim();const n=+v;rc.R[+t.dataset.u][1][+t.dataset.i]=(v===''||!(n>=1&&n<=5))?null:Math.round(n);rc.compute();});
-document.getElementById('recMatrix').addEventListener('focusin',e=>{const t=e.target;if(t.dataset.u&&t.value===''){rc.u=+t.dataset.u;rc.i=+t.dataset.i;const id=t.id;rc.render();const n=document.getElementById(id);if(n)n.focus();}});
-document.getElementById('recUser').onchange=e=>{rc.u=+e.target.value;rc.render();};document.getElementById('recItem').onchange=e=>{rc.i=+e.target.value;rc.render();};
-bindRange('recK',v=>{rc.k=v;rc.compute()});seg('recSim',v=>{rc.sim=v;rc.compute()});
-document.getElementById('recReset').onclick=()=>{rc.R=RDEF.map(([n,r])=>[n,[...r]]);rc.u=0;rc.i=2;rc.render();};
-document.getElementById('recAddUser').onclick=()=>{rc.R.push(['New user '+(rc.R.length-4),[5,null,null,null,null]]);rc.u=rc.R.length-1;rc.i=1;document.getElementById('recK').max=rc.R.length-1;rc.render();};
-rc.render();
-
 /* ---------- light / dark toggle ---------- */
 {const root=document.documentElement,btn=document.getElementById('themeBtn');const mq=matchMedia('(prefers-color-scheme: dark)');
  let saved=null;try{saved=localStorage.getItem('dm-theme')}catch(e){}
@@ -511,7 +457,7 @@ rc.render();
  mq.addEventListener('change',label);label();}
 
 /* ---------- tabs ---------- */
-const labs={knn:knn.draw,kmeans:km.draw,dbscan:db.draw,rules:()=>{},recommend:()=>{}};
+const labs={knn:knn.draw,kmeans:km.draw,dbscan:db.draw,rules:()=>{}};
 function show(t){if(!labs[t])t='rules';document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));document.querySelectorAll('section.lab').forEach(s=>s.hidden=s.id!=='lab-'+t);cur=t;requestAnimationFrame(()=>labs[t]());try{history.replaceState(null,'','#'+t)}catch(e){}}
 let cur='rules';document.querySelector('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.tab)});
 window.addEventListener('resize',()=>labs[cur]());
